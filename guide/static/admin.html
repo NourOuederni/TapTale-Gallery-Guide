@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audio guide – curator</title>
+<style>
+:root{--bg:#e9ebea;--panel:#f7f8f7;--ink:#1c2226;--mute:#5d686e;--line:#cfd5d3;--accent:#27489b;--accent-ink:#fff;--ok:#1f7a4d;--bad:#a8321f;--field:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#14181b;--panel:#1d2327;--ink:#e6eaeb;--mute:#97a3a9;--line:#323c42;--accent:#8aa5ee;--accent-ink:#101620;--ok:#62c692;--bad:#f08a76;--field:#12171a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2{font-family:Georgia,"Iowan Old Style",serif;font-weight:600;margin:0}
+header{display:flex;align-items:baseline;gap:1.5rem;padding:1rem 1.5rem;border-bottom:1px solid var(--line)}
+header h1{font-size:1.35rem}
+header nav{margin-left:auto;display:flex;gap:.5rem}
+main{display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:1.25rem;padding:1.25rem 1.5rem;max-width:1200px;margin:auto}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1rem}
+button{font:inherit;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:4px;padding:.35rem .75rem;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,textarea{font:inherit;width:100%;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:4px;padding:.4rem .55rem}
+textarea{min-height:5.5rem;resize:vertical}
+label{display:block;color:var(--mute);font-size:.85rem;margin:.75rem 0 .25rem}
+ul.pieces{list-style:none;margin:.75rem 0 0;padding:0}
+ul.pieces li button{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:.55rem .25rem}
+ul.pieces li button[aria-current=true]{font-weight:700;color:var(--accent)}
+.sub{color:var(--mute);font-size:.85rem}
+.row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+.row>input{flex:1;min-width:8rem}
+.tabs{display:flex;gap:.25rem;margin:1.25rem 0 .5rem;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:.4rem .9rem}
+.tabs button[aria-selected=true]{border-bottom-color:var(--accent);font-weight:700}
+.level{border:1px solid var(--line);border-radius:4px;padding:.6rem;margin:.6rem 0;background:var(--bg)}
+.level header{padding:0 0 .35rem;border:0;gap:.5rem}
+.level header nav{gap:.35rem;flex-wrap:wrap;justify-content:flex-end}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+#msg{min-height:1.5rem;margin:.75rem 0 0}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.35rem .5rem;border-bottom:1px solid var(--line)}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;max-width:640px;width:92%}
+.actions{display:flex;gap:.5rem;margin-top:1.25rem;flex-wrap:wrap}.actions .push{margin-left:auto}
+</style>
+</head>
+<body>
+<header><h1>Audio guide</h1><span class="sub">Pieces, cards and narrations</span>
+<nav><button id="statsBtn">Usage</button></nav></header>
+<main>
+  <section class="panel" aria-label="Pieces">
+    <button class="primary" id="newBtn">New piece</button>
+    <ul class="pieces" id="list"></ul>
+    <p class="sub" id="empty" hidden>No pieces yet. Add the first one, then tap its card.</p>
+  </section>
+  <section class="panel" id="editor" aria-live="polite"><p class="sub">Choose a piece, or add a new one.</p></section>
+</main>
+<dialog id="statsDlg"><h2>Usage</h2><div id="statsBody"></div><div class="actions"><button id="closeStats">Close</button></div></dialog>
+<script>
+const $=s=>document.querySelector(s);
+const h=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v===true)e.setAttribute(k,'');else if(v!==false&&v!=null)e.setAttribute(k,v)}for(const c of kids.flat())if(c!=null)e.append(c);return e};
+let cfg,pieces=[],cur=null,lang=null,isNew=false;
+
+async function api(path,opt={}){
+  const r=await fetch(path,opt);
+  if(!r.ok){let t=r.statusText;try{t=(await r.json()).detail||t}catch{}throw new Error(t)}
+  return r.json();
+}
+function say(text,bad){const m=$('#msg');if(m){m.textContent=text;m.className=bad?'bad':'ok'}}
+const rtl=l=>cfg.rtl.includes(l);
+
+async function load(selectId){
+  pieces=await api('/api/pieces');
+  $('#empty').hidden=pieces.length>0;
+  const ul=$('#list');ul.replaceChildren();
+  for(const p of pieces){
+    ul.append(h('li',{},h('button',{'aria-current':String(cur&&cur.id===p.id&&!isNew),onclick:()=>select(p.id)},
+      p.id+' · '+(Object.values(p.title).find(Boolean)||'untitled'),h('div',{class:'sub'},p.uid?'card '+p.uid:'no card yet'))));
+  }
+  if(selectId)select(selectId);
+}
+function blank(){return{id:'',uid:'',title:{},levels:{},facts:{},audio:{}}}
+function select(id){cur=structuredClone(pieces.find(p=>p.id===id));isNew=false;lang=lang||cfg.languages[0];render();load2()}
+function load2(){document.querySelectorAll('#list button').forEach(b=>b.setAttribute('aria-current',String(b.textContent.startsWith(cur.id+' ')&&!isNew)))}
+$('#newBtn').onclick=()=>{cur=blank();isNew=true;lang=lang||cfg.languages[0];render()};
+
+function render(){
+  const ed=$('#editor');ed.replaceChildren();
+  const uidIn=h('input',{id:'uid',value:cur.uid,inputmode:'numeric',placeholder:'Tap the card to fill this in'});
+  uidIn.oninput=()=>cur.uid=uidIn.value.trim();
+  const idIn=h('input',{id:'pid',value:cur.id,disabled:!isNew,placeholder:'e.g. 0042'});
+  idIn.oninput=()=>cur.id=idIn.value.trim();
+  ed.append(
+    h('h2',{},isNew?'New piece':'Piece '+cur.id),
+    h('label',{for:'pid'},'Piece number (used for the audio folder)'),idIn,
+    h('label',{for:'uid'},'Card'),
+    h('div',{class:'row'},uidIn,h('button',{id:'tapBtn',onclick:waitForTap},'Tap card to register')),
+    h('div',{class:'tabs',role:'tablist'},cfg.languages.map(l=>h('button',{role:'tab','aria-selected':String(l===lang),onclick:()=>{lang=l;render()}},cfg.labels[l]||l))),
+    langPanel(),
+    h('div',{class:'actions'},
+      h('button',{class:'primary',onclick:save},'Save piece'),
+      h('button',{onclick:generate,disabled:isNew},'Generate missing audio'),
+      isNew?null:h('button',{class:'danger push',onclick:remove},'Delete piece')),
+    h('p',{id:'msg',role:'status'}));
+}
+function langPanel(){
+  const dir=rtl(lang)?'rtl':'ltr';
+  const title=h('input',{value:cur.title[lang]||'',dir,'aria-label':'Title'});title.oninput=()=>cur.title[lang]=title.value;
+  const facts=h('textarea',{dir,'aria-label':'Fact sheet'},cur.facts[lang]||'');facts.oninput=()=>cur.facts[lang]=facts.value;
+  const levels=cur.levels[lang]=cur.levels[lang]||[];
+  return h('div',{},
+    h('label',{},'Title'),title,
+    h('label',{},'Narration. First tap plays level 1; each further tap plays the next level.'),
+    levels.map((t,i)=>levelBox(t,i,dir)),
+    h('button',{onclick:()=>{cur.levels[lang].push('');render()}},'Add a level'),
+    h('label',{},'Fact sheet for voice questions. The assistant answers only from this text. Leave empty to use the narration.'),facts);
+}
+function levelBox(text,i,dir){
+  const ta=h('textarea',{dir,'aria-label':'Level '+(i+1)},text);ta.oninput=()=>cur.levels[lang][i]=ta.value;
+  const has=(cur.audio[lang]||[])[i];
+  const nav=h('nav',{},
+    h('span',{class:has?'ok':'bad'},has?'Audio ready':'No audio yet'),
+    has?h('button',{onclick:()=>new Audio(`/api/audio/${cur.id}/${lang}/${i+1}?t=${Date.now()}`).play()},'Play'):null,
+    isNew?null:h('button',{onclick:()=>upload(i+1)},'Upload recording'),
+    h('button',{class:'danger',onclick:()=>{cur.levels[lang].splice(i,1);render()}},'Remove'));
+  return h('div',{class:'level'},h('header',{},h('strong',{},'Level '+(i+1)),nav),ta);
+}
+async function save(){
+  try{
+    if(!cur.id)throw new Error('Enter a piece number');
+    const saved=await api('/api/pieces/'+encodeURIComponent(cur.id),{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(cur)});
+    isNew=false;await load();cur=structuredClone(saved);render();say('Saved. The guide uses it from the next tap.');
+  }catch(e){say(e.message,true)}
+}
+async function generate(){
+  say('Generating audio, this can take a minute…');
+  try{const r=await api(`/api/pieces/${cur.id}/generate`,{method:'POST'});cur.audio=r.audio;await load();render();say('Audio generated.')}
+  catch(e){say(e.message,true)}
+}
+async function remove(){
+  if(!confirm('Delete piece '+cur.id+' and its audio?'))return;
+  await api('/api/pieces/'+cur.id,{method:'DELETE'});cur=null;$('#editor').replaceChildren(h('p',{class:'sub'},'Piece deleted.'));load();
+}
+function upload(level){
+  const f=h('input',{type:'file',accept:'.mp3,.wav,.ogg,audio/*'});
+  f.onchange=async()=>{
+    const fd=new FormData();fd.append('file',f.files[0]);
+    try{await api(`/api/audio/${cur.id}/${lang}/${level}`,{method:'POST',body:fd});const p=await api('/api/pieces');cur.audio=p.find(x=>x.id===cur.id).audio;render();say('Recording uploaded.')}
+    catch(e){say(e.message,true)}
+  };f.click();
+}
+async function waitForTap(){
+  const btn=$('#tapBtn');btn.disabled=true;btn.textContent='Waiting for a tap on the device…';
+  try{
+    const baseline=(await api('/api/last-uid')).ts;   // compare with the device's own clock
+    for(let i=0;i<60;i++){
+      await new Promise(r=>setTimeout(r,1000));
+      const r=await api('/api/last-uid');
+      if(r.ts>baseline){
+        if(r.known&&r.known!==cur.id)say('That card already belongs to piece '+r.known+'.',true);
+        else{cur.uid=r.uid;$('#uid').value=r.uid;say('Card read. Save the piece to attach it.')}
+        break;
+      }
+      if(i===59)say('No tap received. Is the guide service running?',true);
+    }
+  }catch(e){say(e.message,true)}
+  btn.disabled=false;btn.textContent='Tap card to register';
+}
+$('#statsBtn').onclick=async()=>{
+  const s=await api('/api/stats');const b=$('#statsBody');b.replaceChildren();
+  b.append(h('p',{class:'sub'},'Anonymous counts. Unknown-card taps: '+s.unknown_taps),
+    h('table',{},h('tr',{},['Piece','Taps','Avg. listening (s)','Questions'].map(x=>h('th',{},x))),
+      s.pieces.map(p=>h('tr',{},h('td',{},p.piece_id),h('td',{},p.taps),h('td',{},p.avg_listen_seconds??'–'),h('td',{},p.questions)))));
+  $('#statsDlg').showModal();
+};
+$('#closeStats').onclick=()=>$('#statsDlg').close();
+(async()=>{cfg=await api('/api/config');lang=cfg.languages[0];load()})().catch(e=>document.body.append(e.message));
+</script>
+</body>
+</html>

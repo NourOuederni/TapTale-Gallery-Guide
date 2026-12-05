@@ -1,0 +1,12 @@
+# Core guide (on a Raspberry Pi 5 scripts/install.sh swaps RPi.GPIO for rpi-lgpio)
+mfrc522
+spidev
+gpiozero
+RPi.GPIO
+requests
+# Admin page
+fastapi
+uvicorn
+python-multipart
+# Offline text to speech (voices are downloaded by scripts/get_voices.sh)
+piper-tts

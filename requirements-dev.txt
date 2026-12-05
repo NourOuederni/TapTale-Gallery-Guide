@@ -1,0 +1,7 @@
+# Enough to run the simulator, the admin page and the tests on a PC
+requests
+fastapi
+uvicorn
+python-multipart
+httpx
+pytest

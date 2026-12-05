@@ -1,0 +1,2 @@
+# Only for local speech-to-text on the Pi (voice questions). Skip it if you use STT_BACKEND=openai.
+faster-whisper

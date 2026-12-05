@@ -1,0 +1,31 @@
+{
+  "pieces": [
+    {
+      "id": "demo1",
+      "uid": "1111111111",
+      "title": {"fr": "Vase bleu (exemple)", "ar": "المزهرية الزرقاء (مثال)", "en": "Blue vase (sample)"},
+      "levels": {
+        "fr": ["Ceci est une pièce d'exemple : un vase bleu. Remplacez ce texte par le commentaire du conservateur.",
+               "Deuxième niveau : détails sur l'artiste, la technique et le contexte."],
+        "ar": ["هذه قطعة تجريبية: مزهرية زرقاء. استبدلوا هذا النص بشرح أمين المتحف.",
+               "المستوى الثاني: تفاصيل عن الفنان والتقنية والسياق."],
+        "en": ["This is a sample piece: a blue vase. Replace this text with the curator's commentary.",
+               "Second level: details about the artist, technique and context."]
+      },
+      "facts": {
+        "en": "The blue vase is a sample piece used to test the guide. It is made of ceramic. Its maker and date are not recorded in this sample."
+      }
+    },
+    {
+      "id": "demo2",
+      "uid": "2222222222",
+      "title": {"fr": "Mosaïque (exemple)", "ar": "فسيفساء (مثال)", "en": "Mosaic (sample)"},
+      "levels": {
+        "fr": ["Deuxième pièce d'exemple : une mosaïque."],
+        "ar": ["القطعة التجريبية الثانية: لوحة فسيفساء."],
+        "en": ["Second sample piece: a mosaic."]
+      },
+      "facts": {}
+    }
+  ]
+}

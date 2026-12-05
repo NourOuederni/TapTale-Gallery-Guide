@@ -1,0 +1,13 @@
+[Unit]
+Description=RFID audio guide
+After=pipewire.service wireplumber.service bluetooth.target
+
+[Service]
+EnvironmentFile=%h/.config/rfid-guide.env
+WorkingDirectory=__HERE__
+ExecStart=__HERE__/.venv/bin/python -m guide.main
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target

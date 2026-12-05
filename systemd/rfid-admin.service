@@ -1,0 +1,13 @@
+[Unit]
+Description=RFID audio guide - admin page
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/rfid-guide.env
+WorkingDirectory=__HERE__
+ExecStart=__HERE__/.venv/bin/python -m guide.admin
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=default.target
