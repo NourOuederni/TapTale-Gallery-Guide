@@ -1,5 +1,5 @@
 [Unit]
-Description=RFID audio guide
+Description=TapTale gallery guide
 After=pipewire.service wireplumber.service bluetooth.target
 
 [Service]

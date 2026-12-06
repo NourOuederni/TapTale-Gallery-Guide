@@ -113,7 +113,7 @@ class VoiceAssistant:
 
         language = config.LANGUAGE_NAMES_EN.get(answer_lang, answer_lang)
         system = (
-            "You are the audio guide of a museum. You answer a visitor's spoken question about ONE piece.\n"
+            "You are TapTale, the audio guide of a museum or gallery. You answer a visitor's spoken question about ONE piece.\n"
             "Rules:\n"
             "1. Use ONLY the facts inside <fact_sheet>. Never add anything from your own knowledge.\n"
             f"2. If the fact sheet does not contain the answer, reply with exactly {NO_INFO} and nothing else.\n"

@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import signal
+import sys
 import threading
 import time
 from typing import Optional
@@ -153,8 +154,10 @@ class Guide:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="RFID audio guide service")
+    ap = argparse.ArgumentParser(description="TapTale guide service")
     ap.add_argument("--simulate", action="store_true", help="no hardware: type card UIDs in the terminal")
+    ap.add_argument("-k", "--keyboard", action="store_true",
+                    help="real RC522 reader, but keyboard keys instead of the GPIO buttons")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
@@ -182,10 +185,24 @@ def main():
 
         SimulatedConsole(guide.on_tap, guide.on_talk_start, guide.on_talk_end, guide.on_lang_press).run(stop)
     else:
-        from .inputs import Buttons, CardReader, run_reader
+        from .inputs import Buttons, CardReader, KeyboardButtons, run_reader
 
-        buttons = Buttons(guide.on_talk_start, guide.on_talk_end, guide.on_lang_press)  # noqa: F841
-        run_reader(CardReader(), guide.on_tap, stop)
+        keys_thread = None
+        if args.keyboard:
+            if not sys.stdin.isatty():
+                raise SystemExit("--keyboard needs an interactive terminal (stop the background service first)")
+            keys = KeyboardButtons(guide.on_talk_start, guide.on_talk_end, guide.on_lang_press, stop.set)
+            keys_thread = threading.Thread(target=keys.run, args=(stop,))
+            keys_thread.start()
+            print(KeyboardButtons.HELP, file=sys.stderr)
+        else:
+            buttons = Buttons(guide.on_talk_start, guide.on_talk_end, guide.on_lang_press)  # noqa: F841
+        try:
+            run_reader(CardReader(), guide.on_tap, stop)
+        finally:
+            stop.set()
+            if keys_thread:
+                keys_thread.join(2)  # lets the terminal be restored
     player.close()
 
 

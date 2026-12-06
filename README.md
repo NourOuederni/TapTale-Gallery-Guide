@@ -1,6 +1,6 @@
-# RFID Audio Guide (Raspberry Pi)
+# TapTale – Gallery Guide (Raspberry Pi)
 
-Tap the device on a card next to a piece, hear its narration in Bluetooth headphones. No phone, camera or screen.
+TapTale is a phone-free guide: tap the device on a card next to a piece, hear its narration in Bluetooth headphones. No phone, camera or screen.
 Implements proposal v2: tap and listen (offline), beep, several languages, layered content, admin web page,
 anonymous statistics, and push-to-talk voice questions (bonus).
 
@@ -77,6 +77,12 @@ A piece with no text in the visitor's language falls back to the first language 
 | Hold talk button | ask about the last piece tapped; release to get the answer |
 
 A new "visit" (language and detail levels reset) starts after 15 minutes without activity.
+
+### Testing without buttons (keyboard keys)
+Stop the background service, then run the guide by hand in a terminal on the Pi:
+`systemctl --user stop rfid-guide` and `.venv/bin/python -m guide.main -k -v`.
+Keys (click the terminal window first): `l` next language, `t` start/stop a voice question,
+`b` reconnect headphones, `p` twice = power off, `h` help, `q` quit.
 
 ## 6. Voice questions
 

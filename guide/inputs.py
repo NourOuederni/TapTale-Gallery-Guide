@@ -58,6 +58,62 @@ class Buttons:
         self._lang.when_released = lambda: on_lang_press(time.time() - self._pressed_at)
 
 
+class KeyboardButtons:
+    """Keyboard keys instead of the two GPIO buttons (for tests without buttons wired).
+    A terminal cannot see a key being released, so push-to-talk becomes a toggle:
+    press t to start recording a question, press t again to stop and get the answer."""
+
+    HELP = ("keys: l = next language | t = start/stop a voice question | b = reconnect headphones | "
+            "p then p = power off | h = help | q = quit")
+
+    def __init__(self, on_talk_start, on_talk_end, on_lang_press, on_quit=lambda: None):
+        self.on_talk_start, self.on_talk_end = on_talk_start, on_talk_end
+        self.on_lang_press, self.on_quit = on_lang_press, on_quit
+        self._talking = False
+        self._power_armed = 0.0
+
+    def handle_key(self, ch: str):
+        ch = ch.lower()
+        if ch == "l":
+            self.on_lang_press(0.2)
+        elif ch == "t":
+            self._talking = not self._talking
+            (self.on_talk_start if self._talking else self.on_talk_end)()
+        elif ch == "b":
+            self.on_lang_press(config.LONG_PRESS_RECONNECT + 0.1)
+        elif ch == "p":
+            if time.time() - self._power_armed < 3:
+                self.on_lang_press(config.LONG_PRESS_SHUTDOWN + 0.1)
+            else:
+                self._power_armed = time.time()
+                print("Press p again within 3 seconds to power off.", file=sys.stderr)
+        elif ch == "h":
+            print(self.HELP, file=sys.stderr)
+        elif ch == "q":
+            self.on_quit()
+
+    def run(self, stop: threading.Event):
+        """Reads single key presses (no Enter needed) until `stop` is set. Linux/macOS terminals."""
+        import select
+        import termios
+        import tty
+
+        fd = sys.stdin.fileno()
+        old = termios.tcgetattr(fd)
+        try:
+            tty.setcbreak(fd)  # keeps Ctrl+C working
+            while not stop.is_set():
+                if select.select([sys.stdin], [], [], 0.2)[0]:
+                    ch = sys.stdin.read(1)
+                    if ch:
+                        try:
+                            self.handle_key(ch)
+                        except Exception:
+                            log.exception("error while handling key %r", ch)
+        finally:
+            termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
 class SimulatedConsole:
     """Type into the terminal instead of using hardware:
     <uid> or 'tap <uid>' = tap a card, 'talk' / 'release' = push-to-talk, 'lang' = short press,

@@ -1,5 +1,5 @@
 [Unit]
-Description=RFID audio guide - admin page
+Description=TapTale gallery guide - admin page
 After=network-online.target
 
 [Service]

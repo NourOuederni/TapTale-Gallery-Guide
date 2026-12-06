@@ -1,4 +1,4 @@
-"""Admin web page (FastAPI), served by the Pi:  python -m guide.admin
+"""TapTale admin web page (FastAPI), served by the Pi:  python -m guide.admin
 Open http://<pi-address>:8000 from a browser on the same network. Protected by HTTP Basic auth."""
 import io
 import json
@@ -16,7 +16,7 @@ from . import audio, config
 from .catalogue import ID_RE, Catalogue, Piece
 from .stats import Stats
 
-app = FastAPI(title="RFID Audio Guide admin")
+app = FastAPI(title="TapTale admin")
 security = HTTPBasic()
 catalogue = Catalogue()
 STATIC = Path(__file__).parent / "static"

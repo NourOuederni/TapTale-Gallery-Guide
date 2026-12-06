@@ -133,3 +133,17 @@ def test_admin_photos(env, monkeypatch):
     c.post("/api/photos/p1", files={"file": ("a.png", png)}, auth=ok)
     assert c.delete("/api/pieces/p1", auth=ok).status_code == 200
     assert c.get("/api/photos/p1", auth=ok).status_code == 404
+
+
+def test_keyboard_keys(env):
+    from guide import config
+    from guide.inputs import KeyboardButtons
+    calls = []
+    kb = KeyboardButtons(lambda: calls.append("start"), lambda: calls.append("end"),
+                         lambda d: calls.append(("lang", d)), lambda: calls.append("quit"))
+    for k in "ltTbq":
+        kb.handle_key(k)
+    assert calls == [("lang", 0.2), "start", "end", ("lang", config.LONG_PRESS_RECONNECT + 0.1), "quit"]
+    calls.clear()
+    kb.handle_key("p"); assert calls == []            # first p only arms the shutdown
+    kb.handle_key("p"); assert calls == [("lang", config.LONG_PRESS_SHUTDOWN + 0.1)]
