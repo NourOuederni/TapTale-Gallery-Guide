@@ -10,3 +10,4 @@ uvicorn
 python-multipart
 # Offline text to speech (voices are downloaded by scripts/get_voices.sh)
 piper-tts
+Pillow

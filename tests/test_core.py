@@ -114,3 +114,22 @@ def test_admin_api(env, monkeypatch):
     assert c.post("/api/audio/p3/en/1", files={"file": ("a.exe", b"abc")}, auth=ok).status_code == 400
     assert c.get("/api/stats", auth=ok).status_code == 200
     assert c.delete("/api/pieces/p3", auth=ok).status_code == 200
+
+
+def test_admin_photos(env, monkeypatch):
+    import base64
+    monkeypatch.setenv("ADMIN_PASSWORD", "pw")
+    from fastapi.testclient import TestClient
+    from guide import admin
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+    c = TestClient(admin.app); ok = ("curator", "pw")
+    assert c.post("/api/photos/p1", files={"file": ("a.png", png)}, auth=ok).json()["photo"]
+    assert c.get("/api/photos/p1", auth=ok).status_code == 200
+    assert c.get("/api/photos/p1").status_code == 401
+    assert c.post("/api/photos/p1", files={"file": ("a.png", b"not an image")}, auth=ok).status_code == 400
+    assert c.post("/api/photos/nope", files={"file": ("a.png", png)}, auth=ok).status_code == 404
+    assert c.get("/api/pieces", auth=ok).json()[0]["photo"]
+    assert c.delete("/api/photos/p1", auth=ok).json()["photo"] is None
+    c.post("/api/photos/p1", files={"file": ("a.png", png)}, auth=ok)
+    assert c.delete("/api/pieces/p1", auth=ok).status_code == 200
+    assert c.get("/api/photos/p1", auth=ok).status_code == 404

@@ -5,6 +5,7 @@ from pathlib import Path
 BASE_DIR = Path(os.environ.get("GUIDE_HOME", Path(__file__).resolve().parent.parent))
 CONTENT_DIR = BASE_DIR / "content"
 AUDIO_DIR = CONTENT_DIR / "audio"          # audio/<piece_id>/<lang>_<level>.mp3
+PHOTO_DIR = CONTENT_DIR / "photos"         # photos/<piece_id>.jpg|png|webp (shown in the admin page)
 PROMPT_DIR = CONTENT_DIR / "prompts"       # prompts/<lang>_<key>.mp3 (spoken status messages)
 CATALOGUE_FILE = CONTENT_DIR / "catalogue.json"
 STATE_DIR = BASE_DIR / "state"

@@ -1,5 +1,6 @@
 """Admin web page (FastAPI), served by the Pi:  python -m guide.admin
 Open http://<pi-address>:8000 from a browser on the same network. Protected by HTTP Basic auth."""
+import io
 import json
 import secrets
 import shutil
@@ -20,6 +21,27 @@ security = HTTPBasic()
 catalogue = Catalogue()
 STATIC = Path(__file__).parent / "static"
 ALLOWED_UPLOADS = {".mp3", ".wav", ".ogg"}
+PHOTO_MAX_BYTES = 8 * 1024 * 1024
+PHOTO_EXTS = (".jpg", ".png", ".webp")
+
+
+def _photo_path(piece_id: str):
+    for ext in PHOTO_EXTS:
+        p = config.PHOTO_DIR / f"{piece_id}{ext}"
+        if p.exists():
+            return p
+    return None
+
+
+def _sniff_image(data: bytes):
+    """Identify the image type from its first bytes (never trust the file name)."""
+    if data[:3] == b"\xff\xd8\xff":
+        return ".jpg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return ".png"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ".webp"
+    return None
 
 
 def auth(creds: HTTPBasicCredentials = Depends(security)):
@@ -44,12 +66,22 @@ def _describe(p: Piece) -> dict:
         lang: [audio.find(audio.narration_base(p.id, lang, n)) is not None for n in range(1, len(texts) + 1)]
         for lang, texts in p.levels.items()
     }
+    photo = _photo_path(p.id)
+    d["photo"] = photo.stat().st_mtime_ns if photo else None   # doubles as a cache-busting version
     return d
 
 
 @app.get("/", response_class=HTMLResponse, dependencies=[Depends(auth)])
 def index():
-    return (STATIC / "admin.html").read_text(encoding="utf-8")
+    html = (STATIC / "admin.html").read_text(encoding="utf-8")
+    # The picture's URL changes whenever the file changes, so a swapped hero.jpg always shows up.
+    version = (STATIC / "hero.jpg").stat().st_mtime_ns
+    return html.replace("url(/hero.jpg)", f"url(/hero.jpg?v={version})")
+
+
+@app.get("/hero.jpg", include_in_schema=False)
+def hero():
+    return FileResponse(STATIC / "hero.jpg", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/config", dependencies=[Depends(auth)])
@@ -93,6 +125,9 @@ def delete_piece(piece_id: str):
     _check(piece_id)
     catalogue.save([p for p in catalogue.pieces() if p.id != piece_id])
     shutil.rmtree(config.AUDIO_DIR / piece_id, ignore_errors=True)
+    photo = _photo_path(piece_id)
+    if photo:
+        photo.unlink()
     return {"deleted": piece_id}
 
 
@@ -136,6 +171,58 @@ def get_audio(piece_id: str, lang: str, level: int):
     if not f:
         raise HTTPException(404, "No audio yet")
     return FileResponse(f)
+
+
+@app.post("/api/photos/{piece_id}", dependencies=[Depends(auth)])
+def upload_photo(piece_id: str, file: UploadFile = File(...)):
+    """Attach a photo of the piece. Downscaled to 1400 px and stored as JPEG when Pillow is installed."""
+    _check(piece_id)
+    piece = catalogue.by_id(piece_id)
+    if not piece:
+        raise HTTPException(404, "Save the piece first")
+    data = file.file.read(PHOTO_MAX_BYTES + 1)
+    if len(data) > PHOTO_MAX_BYTES:
+        raise HTTPException(413, "Photo is larger than 8 MB")
+    ext = _sniff_image(data)
+    if not ext:
+        raise HTTPException(400, "Upload a JPEG, PNG or WebP image")
+    try:
+        from PIL import Image, ImageOps
+
+        img = ImageOps.exif_transpose(Image.open(io.BytesIO(data)))
+        img.thumbnail((1400, 1400))
+        buf = io.BytesIO()
+        img.convert("RGB").save(buf, "JPEG", quality=85)
+        data, ext = buf.getvalue(), ".jpg"
+    except ImportError:
+        pass  # keep the original bytes
+    except Exception:
+        raise HTTPException(400, "That file is not a readable image")
+    config.PHOTO_DIR.mkdir(parents=True, exist_ok=True)
+    old = _photo_path(piece_id)
+    if old:
+        old.unlink()
+    (config.PHOTO_DIR / f"{piece_id}{ext}").write_bytes(data)
+    return _describe(piece)
+
+
+@app.get("/api/photos/{piece_id}", dependencies=[Depends(auth)])
+def get_photo(piece_id: str):
+    _check(piece_id)
+    f = _photo_path(piece_id)
+    if not f:
+        raise HTTPException(404, "No photo")
+    return FileResponse(f, headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.delete("/api/photos/{piece_id}", dependencies=[Depends(auth)])
+def delete_photo(piece_id: str):
+    _check(piece_id)
+    f = _photo_path(piece_id)
+    if f:
+        f.unlink()
+    piece = catalogue.by_id(piece_id)
+    return _describe(piece) if piece else {"ok": True}
 
 
 @app.get("/api/last-uid", dependencies=[Depends(auth)])
